@@ -1,20 +1,20 @@
-# HUDium 0.1.0
+# HUDium 1.0.0
+HUD mod for Minecraft Bedrock 1.26.71 in LeviLauncher (arm64). Not yet tested on a device.
 
-Modular HUD framework for Minecraft Bedrock 1.26.71 in LeviLauncher (arm64).
+## Features
+- HUDium widgets: FPS, Coordinates (on); Clock, Session Timer, Speed, Distance, Custom Text (off)
+- Custom text placeholders: {fps} {x} {y} {z}
+- Per widget: scale, opacity, themes (5 = custom colors). Four layouts for HUDium widgets.
+- Ported from BedrockTools (off by default): ArmorHUD, PotionHUD, Keystrokes (with CPS), Compass
 
-Milestone 1: widget registry, public C API (`include/hudium/Api.h`), FPS and Coordinates widgets,
-enable/scale/opacity settings, drag in the launcher HUD editor, saved positions.
+## Not included
+Android View edit screen, health bar / hotbar replacement, in-game clock.
+Themes and layouts do not affect the four ported modules; they have their own settings.
 
-Not yet: layout profiles, themes, per-world config, other widgets.
-**Not yet tested on a device.**
-
-## Build
-Push to GitHub; download `HUDium-mcmod` from the Actions run and import it in LeviLauncher.
-
-## Third-party widgets
-Find `libHUDium.so` with `dlopen(..., RTLD_NOLOAD)`, get `Hudium_GetApi(1)` and call `register_widget`.
-See `src/widgets/Builtin.cpp`. Unregister before your mod unloads.
-A crash inside a widget still crashes the game.
+## Logs
+`hudium.log` in the mod config folder. Problems are marked `====crash`.
+A killed app (for example low memory) leaves no line.
 
 ## Credits
-Signature scanner, hooks and SDK headers: BedrockTools (MIT), see `third_party/bedrocktools/LICENSE`.
+Runtime, SDK and the four ported modules: BedrockTools (MIT), `third_party/bedrocktools/LICENSE`.
+Public widget API: `include/hudium/Api.h`.

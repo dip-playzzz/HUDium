@@ -4,15 +4,15 @@
 #include <filesystem>
 #include <string>
 
-// Diagnostic logging for GenderMod.
+// Diagnostic logging for HUDium.
 //
 // Every line goes to two places:
-//   * a text file, gendermod.log, next to config.json (falls back to /sdcard/games/GenderMod/)
-//   * Android logcat under the tag "GenderMod"
+//   * a text file, hudium.log, next to config.json (falls back to /sdcard/games/HUDium/)
+//   * Android logcat under the tag "HUDium"
 //
 // Startup steps are always logged (a few dozen lines). Per-second render statistics are only
 // written while the "Diagnostics" toggle in the mod menu is on.
-namespace gendermod::diag {
+namespace hudium::diag {
 
 // Opens the log file. Safe to call more than once; later calls are ignored.
 void init(const std::filesystem::path& directory);
@@ -30,4 +30,4 @@ bool verbose();
 // Absolute path of the log file, or an empty string if it could not be opened.
 std::string path();
 
-}  // namespace gendermod::diag
+}  // namespace hudium::diag

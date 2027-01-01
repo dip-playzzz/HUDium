@@ -11,7 +11,7 @@
 #include <android/log.h>
 #endif
 
-namespace gendermod::diag {
+namespace hudium::diag {
 namespace {
 
 std::mutex g_mutex;
@@ -28,14 +28,19 @@ std::FILE* openAt(const std::filesystem::path& dir) {
     const auto file = dir / "hudium.log";
     // Keep one previous log so a crash on the last run is still readable.
     if (std::filesystem::exists(file, ec) && std::filesystem::file_size(file, ec) > kMaxBytes) {
-        std::filesystem::rename(file, dir / "gendermod.old.log", ec);
+        std::filesystem::rename(file, dir / "hudium.old.log", ec);
     }
     std::FILE* handle = std::fopen(file.string().c_str(), "a");
     if (handle) g_path = file.string();
     return handle;
 }
 
-void write(const char* line) {
+void write(const char* text) {
+    std::string marked = text;
+    for (const char* bad : {"FAILED", "ABORTED", "NOT FOUND"}) {
+        if (marked.find(bad) != std::string::npos) { marked.insert(0, "====crash "); break; }
+    }
+    const char* line = marked.c_str();
 #ifdef __ANDROID__
     __android_log_write(ANDROID_LOG_INFO, "HUDium", line);
 #else
@@ -106,4 +111,4 @@ std::string path() {
     return g_path;
 }
 
-}  // namespace gendermod::diag
+}  // namespace hudium::diag

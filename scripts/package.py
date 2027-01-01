@@ -6,7 +6,7 @@ manifest = {
     "name": "HUDium",
     "author": "dip-playzzz",
     "description": "Modular HUD framework",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "minecraft_versions": ["1.26.71*"],
     "entry": "libHUDium.so",
 }

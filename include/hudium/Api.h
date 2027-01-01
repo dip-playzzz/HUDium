@@ -8,6 +8,10 @@ extern "C" {
 
 #define HUDIUM_API_VERSION 1u
 
+/* Use these as colors to follow the user's theme. */
+#define HUDIUM_COLOR_TEXT 0x00000001u
+#define HUDIUM_COLOR_BG 0x00000002u
+
 typedef struct HudiumCanvas HudiumCanvas;
 
 /* Coordinates are relative to the widget's top-left corner, before scaling. Colors are 0xAARRGGBB. */

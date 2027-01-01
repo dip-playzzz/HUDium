@@ -19,6 +19,8 @@ struct Item {
 struct Settings {
     bool enabled = true;
     float x = 0, y = 0, scale = 1, opacity = 1;
+    int theme = 0; // 0 dark, 1 light, 2 AMOLED, 3 glass, 4 minimal, 5 custom
+    uint32_t textColor = 0xFFFFFFFF, bgColor = 0x80000000;
 };
 
 struct Widget {
@@ -44,7 +46,8 @@ public:
     bool add(const HudiumWidgetDesc* desc);
     bool remove(const std::string& id);
     void setEnabled(const std::string& id, bool enabled);
-    // key: x, y, scale, opacity. Bad values are ignored.
+    void (*onFailure)(const char* id) = nullptr;
+    // key: x, y, scale, opacity, theme, textColor, bgColor. Bad values are ignored.
     bool set(const std::string& id, const std::string& key, const std::string& value);
     void invalidate(const std::string& id);
     // Runs due widgets; returns those whose output changed.

@@ -22,6 +22,15 @@ void setBounds(HudiumCanvas* c, float w, float h) {
 }
 const HudiumCanvasOps kOps{rect, text, setBounds};
 
+uint32_t themed(uint32_t argb, const Settings& s) {
+    constexpr uint32_t text[] = {0xFFFFFFFF, 0xFF101010, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF};
+    constexpr uint32_t bg[] = {0x80000000, 0xC0F0F0F0, 0xFF000000, 0x30FFFFFF, 0x00000000};
+    const bool custom = s.theme >= 5;
+    if (argb == HUDIUM_COLOR_TEXT) return custom ? s.textColor : text[s.theme];
+    if (argb == HUDIUM_COLOR_BG) return custom ? s.bgColor : bg[s.theme];
+    return argb;
+}
+
 uint32_t fade(uint32_t argb, float opacity) {
     const auto alpha = static_cast<uint32_t>((argb >> 24) * opacity + 0.5f);
     return (argb & 0x00FFFFFFu) | (alpha << 24);
@@ -86,14 +95,25 @@ bool Registry::set(const std::string& id, const std::string& key, const std::str
     std::lock_guard lock(mMutex);
     auto w = find(id);
     if (!w) return false;
+    auto& s = w->settings;
+    if (key == "textColor" || key == "bgColor") {
+        const std::string hex = !value.empty() && value[0] == '#' ? value.substr(1) : value;
+        char* last = nullptr;
+        auto color = static_cast<uint32_t>(std::strtoul(hex.c_str(), &last, 16));
+        if ((hex.size() != 6 && hex.size() != 8) || *last) return false;
+        if (hex.size() == 6) color |= 0xFF000000u;
+        (key == "textColor" ? s.textColor : s.bgColor) = color;
+        w->dirty = true;
+        return true;
+    }
     char* end = nullptr;
     const float v = std::strtof(value.c_str(), &end);
     if (end == value.c_str() || !std::isfinite(v)) return false;
-    auto& s = w->settings;
     if (key == "x") s.x = std::clamp(v, 0.f, 10000.f);
     else if (key == "y") s.y = std::clamp(v, 0.f, 10000.f);
     else if (key == "scale") s.scale = std::clamp(v, 0.5f, 3.f);
     else if (key == "opacity") s.opacity = std::clamp(v, 0.f, 1.f);
+    else if (key == "theme") s.theme = std::clamp(static_cast<int>(v), 0, 5);
     else return false;
     w->dirty = true;
     return true;
@@ -139,6 +159,7 @@ std::vector<std::shared_ptr<Widget>> Registry::update(uint64_t now) {
                 w->failed = true;
                 w->items.clear();
                 changed.push_back(w);
+                if (onFailure) onFailure(w->id.c_str());
             }
             continue;
         }
@@ -150,7 +171,7 @@ std::vector<std::shared_ptr<Widget>> Registry::update(uint64_t now) {
             item.w *= s.scale;
             item.h *= s.scale;
             item.size *= s.scale;
-            item.color = fade(item.color, s.opacity);
+            item.color = fade(themed(item.color, s), s.opacity);
         }
         const float width = canvas.width * s.scale, height = canvas.height * s.scale;
         if (forced || canvas.items != w->items || width != w->width || height != w->height) {
