@@ -1,20 +1,41 @@
-# HUDium 1.0.0
-HUD mod for Minecraft Bedrock 1.26.71 in LeviLauncher (arm64). Not yet tested on a device.
+# HUDium
+
+A customizable HUD mod for Minecraft Bedrock in LeviLauncher.
 
 ## Features
-- HUDium widgets: FPS, Coordinates (on); Clock, Session Timer, Speed, Distance, Custom Text (off)
-- Custom text placeholders: {fps} {x} {y} {z}
-- Per widget: scale, opacity, themes (5 = custom colors). Four layouts for HUDium widgets.
-- Ported from BedrockTools (off by default): ArmorHUD, PotionHUD, Keystrokes (with CPS), Compass
+- FPS, Coordinates, Clock, Session Timer, Speed, Distance
+- Custom Text with {fps} {x} {y} {z}
+- ArmorHUD, PotionHUD (list or tiles), Keystrokes with CPS, Compass
+- Elytra Angle: view angle and durability while an elytra is equipped
+- Public C API for third-party widgets (`include/hudium/Api.h`)
 
-## Not included
-Android View edit screen, health bar / hotbar replacement, in-game clock.
-Themes and layouts do not affect the four ported modules; they have their own settings.
+## System Requirements
+- Android ARM64, LeviLauncher
+- Minecraft Bedrock 1.26.71
+- BedrockTools is not required
 
-## Logs
-`hudium.log` in the mod config folder. Problems are marked `====crash`.
-A killed app (for example low memory) leaves no line.
+## Installation
+1. Download `HUDium.mcmod` from Releases.
+2. Import it in LeviLauncher and enable it.
+
+## Settings
+Enable modules in the mod menu and drag them in the HUD editor.
+HUDium's own widgets have themes, scale, opacity and four layouts.
+
+## Troubleshooting
+- Disable BedrockTools and duplicate HUD mods.
+- Check `hudium.log` in the mod config folder for `====crash` lines.
+
+## Known limits
+- No Android View edit screen and no health bar or hotbar replacement.
+- Themes and layouts do not apply to ArmorHUD, PotionHUD, Keystrokes, Compass or Elytra Angle.
 
 ## Credits
-Runtime, SDK and the four ported modules: BedrockTools (MIT), `third_party/bedrocktools/LICENSE`.
-Public widget API: `include/hudium/Api.h`.
+Runtime, SDK, ArmorHUD, PotionHUD, Keystrokes and Compass come from
+[BedrockTools](https://github.com/QYCottage/BedrockTools) (MIT), see `third_party/bedrocktools/LICENSE`.
+
+## Contact
+Open an issue on GitHub.
+
+## License
+MIT, see `LICENSE`.

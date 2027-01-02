@@ -55,4 +55,5 @@ void registerAllModules() {
     registry.emplace<PotionHudModule>();
     registry.emplace<KeystrokesModule>();
     registry.emplace<CompassModule>();
+    registry.emplace<ElytraModule>();
 }

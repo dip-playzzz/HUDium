@@ -8,6 +8,25 @@
 #include <mutex>
 #include <string>
 
+// Elytra pitch and durability. Lives beside ArmorHUD to share its item readers.
+class ElytraModule : public Module {
+public:
+    ElytraModule();
+    void onInit() override;
+    void onDisable() override;
+    void onFrame() override;
+    void onMenuRegistered() override;
+    void loadConfig(const nlohmann::json& j) override;
+    void saveConfig(nlohmann::json& j) override;
+
+private:
+    std::atomic_bool m_wearing{false};
+    std::atomic<float> m_angle{0}, m_speed{0}, m_altitude{0};
+    std::atomic<int> m_left{0}, m_max{0};
+    std::atomic<float> hudPosX{700.0f}, hudPosY{430.0f}, m_uiScale{1.0f};
+    float m_lastX = 0, m_lastZ = 0;
+};
+
 class ArmorHudModule : public Module {
 public:
     ArmorHudModule();

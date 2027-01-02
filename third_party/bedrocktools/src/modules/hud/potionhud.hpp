@@ -53,6 +53,7 @@ private:
         float gridGap;
         float snapThreshold;
         std::uint32_t snapFlags;
+        int style;
     };
 
     ConfigSnapshot snapshotConfig() const;
@@ -70,6 +71,7 @@ private:
     float m_surfaceScale = 1.0f;
     std::atomic_bool m_runtimeValid{false};
 
+    int m_style = 0; // 0 list, 1 slot tiles
     float hudPosX = 24.0f;
     float hudPosY = 80.0f;
     float m_uiScale = 1.0f;

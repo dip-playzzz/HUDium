@@ -31,6 +31,8 @@ namespace {
 constexpr std::size_t MaxEffects = 64;
 constexpr float VanillaEffectSize = 16.0f;
 constexpr int WarningSeconds = 5;
+constexpr const char* TileTexturePath = "textures/ui/hotbar_1";
+constexpr float TileScale = 1.5f; // tile size relative to the icon
 constexpr const char* InstantHealthImageId = "hudium.potionhud.instant_health";
 constexpr const char* InstantDamageImageId = "hudium.potionhud.instant_damage";
 constexpr const char* SaturationImageId = "hudium.potionhud.saturation";
@@ -431,6 +433,15 @@ void PotionHudModule::onMenuRegistered() {
     };
 
     section("display", "Display", "effects");
+    auto style = node("m_style", "Style", "effects", ConfigControlTypeV2::Choice);
+    style.section = "display";
+    style.choiceStyle = ConfigChoiceStyleV2::Segmented;
+    style.options = {
+        {"0", "Default", {}, {}, false, {}, false},
+        {"1", "Tiles", {}, {}, false, {}, false}
+    };
+    style.defaultValue = "0";
+    schema.node(std::move(style));
     toggle("m_showText", "Show Text", "effects", "display");
     auto title = node("m_showTitle", "Show Effect Name", "effects", ConfigControlTypeV2::Toggle);
     title.section = "display";
@@ -574,7 +585,8 @@ PotionHudModule::ConfigSnapshot PotionHudModule::snapshotConfig() const {
         m_snapThreshold,
         (m_snapToGrid ? pl::modmenu::HudSnapGrid : pl::modmenu::HudSnapNone) |
             (m_snapToElements ? pl::modmenu::HudSnapElements : pl::modmenu::HudSnapNone) |
-            (m_snapToScreenCenter ? pl::modmenu::HudSnapScreenCenter : pl::modmenu::HudSnapNone)
+            (m_snapToScreenCenter ? pl::modmenu::HudSnapScreenCenter : pl::modmenu::HudSnapNone),
+        m_style
     };
 }
 
@@ -648,6 +660,11 @@ void PotionHudModule::submitEditorElement(const ConfigSnapshot& config, const st
     element.gridGap = config.gridGap;
     element.snapThreshold = config.snapThreshold;
     element.snapFlags = config.snapFlags;
+    if (config.style == 1) {
+        const float tile = icon * TileScale;
+        element.width = tile * static_cast<float>(count) + tile * 0.1f * static_cast<float>(count - 1);
+        element.height = tile;
+    }
     pl::modmenu::submitHudEditorElements(moduleId, std::span<const pl::modmenu::HudEditorElement>(&element, 1));
 }
 
@@ -694,6 +711,17 @@ bool PotionHudModule::renderNative(void* context, void* client) {
     for (std::size_t row = 0; row < effects.size(); ++row) {
         const std::size_t source = config.bottomUp ? effects.size() - 1 - row : row;
         RuntimeEffect& effect = effects[source];
+        const bool tiles = config.style == 1;
+        const float tile = icon * TileScale;
+        const float tileX = config.hudPosX + static_cast<float>(row) * tile * 1.1f;
+        if (tiles) {
+            TexturePtr slot = getTexture(context, ResourceLocation(TileTexturePath));
+            if (slot.clientTexture) {
+                drawImage(context, slot.getClientTexture(),
+                    {full.x0 + tileX / scaleX, full.y0 + config.hudPosY / scaleY}, {tile / scaleX, tile / scaleY});
+                flushImages(context);
+            }
+        }
         if (!usesNativeTexture(effect.id)) continue;
         const std::string_view path = effectTexturePath(effect.id);
         if (path.empty()) continue;
@@ -701,8 +729,9 @@ bool PotionHudModule::renderNative(void* context, void* client) {
         TexturePtr texture = getTexture(context, ResourceLocation(path));
         if (!texture.clientTexture) continue;
 
-        const float ySurface = config.hudPosY + static_cast<float>(row) * rowStride;
-        const float xUi = full.x0 + iconSurfaceX / scaleX;
+        const float ySurface = tiles ? config.hudPosY + (tile - icon) * 0.5f
+                                     : config.hudPosY + static_cast<float>(row) * rowStride;
+        const float xUi = full.x0 + (tiles ? tileX + (tile - icon) * 0.5f : iconSurfaceX) / scaleX;
         const float yUi = full.y0 + ySurface / scaleY;
         const float widthUi = icon / scaleX;
         const float heightUi = icon / scaleY;
@@ -758,6 +787,36 @@ void PotionHudModule::onFrame() {
         const std::size_t source = config.bottomUp ? effects.size() - 1 - row : row;
         const RuntimeEffect& effect = effects[source];
         const float rowY = config.hudPosY + static_cast<float>(row) * rowStride;
+
+        if (config.style == 1) {
+            const float tile = icon * TileScale;
+            const float x = config.hudPosX + static_cast<float>(row) * tile * 1.1f;
+            const float y = config.hudPosY;
+            if (!effect.nativeIcon) {
+                pl::modmenu::DrawCommand image;
+                image.type = pl::modmenu::DrawCommandType::Image;
+                image.x = x + (tile - icon) * 0.5f;
+                image.y = y + (tile - icon) * 0.5f;
+                image.w = icon;
+                image.h = icon;
+                image.color = 0xFFFFFFFFu;
+                image.imageId = fallbackImageId(effect.id);
+                commands.push_back(std::move(image));
+            }
+            if (!config.showText) continue;
+            const bool expiring = !effect.noCounter && effect.duration != -1 && effect.duration / 20 <= WarningSeconds;
+            const std::uint32_t color = expiring ? config.lowColor : config.mainColor;
+            const float size = tile * 0.32f;
+            auto shadowed = [&](float tx, float ty, float mode, const std::string& text) {
+                if (config.textShadow) addText(tx + shadowOffset, ty + shadowOffset, mode, size, config.shadowColor, text);
+                addText(tx, ty, mode, size, color, text);
+            };
+            const int level = effect.amplifier + 1;
+            if (level > 1) shadowed(x + tile * 0.9f, y + tile * 0.4f, -1.0f,
+                config.useRoman ? romanNumeral(level) : std::to_string(level));
+            shadowed(x + tile * 0.1f, y + tile * 0.9f, 0.0f, formatDuration(effect.duration, effect.noCounter));
+            continue;
+        }
 
         if (!effect.nativeIcon) {
             pl::modmenu::DrawCommand image;
@@ -822,6 +881,11 @@ void PotionHudModule::loadConfig(const nlohmann::json& j) {
         } catch (...) {
         }
     }
+    if (j.contains("m_style")) {
+        const auto& value = j["m_style"];
+        if (value.is_string()) m_style = value.get<std::string>().starts_with("1") ? 1 : 0;
+        else if (value.is_number_integer()) m_style = std::clamp(value.get<int>(), 0, 1);
+    }
     if (j.contains("m_textShadow")) m_textShadow = j["m_textShadow"].get<bool>();
     if (j.contains("m_shadowOffset")) m_shadowOffset = std::clamp(j["m_shadowOffset"].get<float>(), 0.25f, 5.0f);
     if (j.contains("m_mainColor")) m_mainColor = j["m_mainColor"].get<std::string>();
@@ -852,6 +916,7 @@ void PotionHudModule::saveConfig(nlohmann::json& j) {
     j["m_textOffsetX"] = m_textOffsetX;
     j["m_textSide"] = std::to_string(m_textSide) + ",Right,Left";
     j["m_textShadow"] = m_textShadow;
+    j["m_style"] = std::to_string(m_style) + ",Default,Tiles";
     j["m_shadowOffset"] = m_shadowOffset;
     j["m_mainColor"] = m_mainColor;
     j["m_lowColor"] = m_lowColor;

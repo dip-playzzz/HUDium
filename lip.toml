@@ -1,0 +1,17 @@
+format = 4
+id = "github.com/dip-playzzz/HUDium"
+version = "1.1.0"
+
+[info]
+name = "HUDium"
+description = "Customizable HUD for Bedrock: armor, potions, keystrokes, compass, coordinates and more."
+tags = ["utility", "visual"]
+logo = "https://raw.githubusercontent.com/dip-playzzz/HUDium/v1.1.0/assets/icon.png"
+
+[[variants.""]]
+side = "client"
+platform = "android-arm64"
+
+[[variants."".assets]]
+type = "mcmod"
+urls = ["https://{{id}}/releases/download/v{{version}}/HUDium.mcmod"]

@@ -1,3 +1,8 @@
+#include <bedrocktools/events/EventBus.hpp>
+#include "crash/Crash.hpp"
+#include <bedrocktools/events/LocalPlayerTickEvent.hpp>
+#include <bedrocktools/sdk/world/Actor.hpp>
+#include <cstdio>
 #include <bedrocktools/sdk/render/HashedString.hpp>
 #include "armorhud.hpp"
 #include "core/ItemAccess.hpp"
@@ -865,4 +870,119 @@ void ArmorHudModule::saveConfig(nlohmann::json& j) {
     j["m_snapToGrid"] = m_snapToGrid;
     j["m_snapToElements"] = m_snapToElements;
     j["m_snapToScreenCenter"] = m_snapToScreenCenter;
+}
+
+ElytraModule::ElytraModule() : Module("Elytra Angle", "View angle and durability while an elytra is equipped.") {}
+
+void ElytraModule::onInit() {
+    bedrocktools::events::bus().subscribe<bedrocktools::events::LocalPlayerTickEvent>([this](auto& event) {
+        if (!enabled || !event.player) { m_wearing = false; return; }
+        hudium::crash::Scope scope("Elytra Angle");
+        auto* context = reinterpret_cast<std::byte*>(event.player) + bedrocktools::sdk::offsets::Actor::mEntityContext;
+        const auto* equipment = bedrocktools::sdk::EntityStorageView(context).component<ActorEquipmentComponent>(
+            bedrocktools::sdk::offsets::ActorEquipment::ComponentId);
+        void* chest = equipment ? containerStack(equipment->armorContainer, 1) : nullptr;
+        const bool elytra = chest && getStackItem(chest) && itemStackBaseGetRawNameId
+            && std::string(itemStackBaseGetRawNameId(chest)) == "elytra";
+        const auto p = event.player->position();
+        m_speed = std::hypot(p.x - m_lastX, p.z - m_lastZ) * 20.0f;
+        m_lastX = p.x;
+        m_lastZ = p.z;
+        if (elytra) {
+            const int max = std::max(0, static_cast<int>(bedrocktools::core::itemStackMaxDamage(chest)));
+            m_max = max;
+            m_left = std::max(0, max - getStackDamage(chest));
+            m_angle = -event.player->rotation().x; // negative = nose down
+            m_altitude = p.y;
+        }
+        m_wearing = elytra;
+    });
+}
+
+void ElytraModule::onFrame() {
+    std::vector<pl::modmenu::DrawCommand> commands;
+    const float scale = m_uiScale, x = hudPosX, y = hudPosY;
+    const float width = 200.0f * scale, height = 70.0f * scale;
+    const bool visible = enabled && m_wearing;
+    if (visible) {
+        auto add = [&](pl::modmenu::DrawCommandType type, float dx, float dy, float size, std::uint32_t color, std::string text) {
+            pl::modmenu::DrawCommand command;
+            command.type = type;
+            command.x = x + dx * scale;
+            command.y = y + dy * scale;
+            if (type == pl::modmenu::DrawCommandType::RectFilled) { command.w = width; command.h = height; }
+            command.size = size * scale;
+            command.color = color;
+            command.text = std::move(text);
+            commands.push_back(std::move(command));
+        };
+        char angle[32], wing[48], flight[48];
+        std::snprintf(angle, sizeof angle, "Angle: %.0f\xC2\xB0", m_angle.load());
+        std::snprintf(wing, sizeof wing, "Elytra: %d/%d", m_left.load(), m_max.load());
+        std::snprintf(flight, sizeof flight, "%.1f b/s  Y %.0f", m_speed.load(), m_altitude.load());
+        const bool low = m_left * 10 <= m_max.load();
+        add(pl::modmenu::DrawCommandType::RectFilled, 0, 0, 0, 0x80000000u, {});
+        add(pl::modmenu::DrawCommandType::Text, 8, 26, 24, 0xFFFFFFFFu, angle);
+        add(pl::modmenu::DrawCommandType::Text, 8, 46, 16, low ? 0xFFFF4040u : 0xFFFFFFFFu, wing);
+        add(pl::modmenu::DrawCommandType::Text, 8, 64, 14, 0xFFCCCCCCu, flight);
+    }
+    pl::modmenu::submitDrawCommands(moduleId, commands);
+
+    std::vector<pl::modmenu::HudEditorElement> elements;
+    if (visible) {
+        pl::modmenu::HudEditorElement element;
+        element.elementId = "hudium.elytra.angle";
+        element.displayName = "Elytra Angle";
+        element.positionKeyX = "hudPosX";
+        element.positionKeyY = "hudPosY";
+        element.x = x;
+        element.y = y;
+        element.width = width;
+        element.height = height;
+        element.gridSize = 8;
+        element.snapFlags = pl::modmenu::HudSnapGrid | pl::modmenu::HudSnapElements | pl::modmenu::HudSnapScreenCenter;
+        elements.push_back(std::move(element));
+    }
+    pl::modmenu::submitHudEditorElements(moduleId, elements);
+}
+
+void ElytraModule::onDisable() {
+    m_wearing = false;
+    pl::modmenu::submitDrawCommands(moduleId, std::span<const pl::modmenu::DrawCommand>{});
+    pl::modmenu::submitHudEditorElements(moduleId, std::span<const pl::modmenu::HudEditorElement>{});
+}
+
+void ElytraModule::onMenuRegistered() {
+    using namespace pl::modmenu;
+    ConfigSchemaBuilder schema;
+    schema.defaultCategory("layout").category("layout", "Layout", "Size");
+    ConfigNodeV2 size;
+    size.id = size.key = "m_uiScale";
+    size.title = "Size";
+    size.category = "layout";
+    size.type = ConfigControlTypeV2::SliderFloat;
+    size.minValue = "0.5";
+    size.maxValue = "3";
+    size.step = "0.05";
+    schema.node(std::move(size));
+    setConfigSchemaJson(moduleId, schema.toJson());
+}
+
+void ElytraModule::loadConfig(const nlohmann::json& j) {
+    Module::loadConfig(j);
+    const auto read = [&j](const char* key, std::atomic<float>& out, float low, float high) {
+        const auto value = j.find(key);
+        if (value != j.end() && value->is_number()) out = std::clamp(value->template get<float>(), low, high);
+    };
+    read("hudPosX", hudPosX, 0, 4000);
+    read("hudPosY", hudPosY, 0, 4000);
+    read("m_uiScale", m_uiScale, 0.5f, 3);
+}
+
+void ElytraModule::saveConfig(nlohmann::json& j) {
+    Module::saveConfig(j);
+    j["isHudModule"] = true;
+    j["hudPosX"] = hudPosX.load();
+    j["hudPosY"] = hudPosY.load();
+    j["m_uiScale"] = m_uiScale.load();
 }
